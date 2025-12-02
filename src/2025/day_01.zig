@@ -12,15 +12,21 @@ const Safe = struct {
     pass0: i32 = 0,
 
     pub fn moveLeft(self: *Safe, x: i32) void {
-        self.dial -= x;
-        if (self.dial < 0) {
-            self.dial += 100;
-            self.pass0 += 1;
-            std.debug.print("Rollover below 0 to {d}\n", .{self.dial});
+        const old: i32 = self.dial;
+        const k0: i32 = if (old == 0) 100 else old;
+        var passes: i32 = 0;
+        if (x >= k0) {
+            passes = @divTrunc(x - k0, 100) + 1;
         }
+        self.pass0 += passes;
+
+        var newd: i32 = old - x;
+        newd = @rem(newd, 100);
+        if (newd < 0) newd += 100;
+        self.dial = newd;
+
         if (self.dial == 0) {
             self.count0 += 1;
-            self.pass0 += 1;
         }
     }
 
@@ -30,20 +36,12 @@ const Safe = struct {
         for (0..@intCast(x)) |_| {
             loop += 1;
             self.dial -= 1;
-
-            if (self.dial < 0) {
-                self.dial = 99;
-                self.pass0 += 1;
-
-                std.debug.print("Rollover below 0 to {d}\n", .{self.dial});
-            }
+            if (self.dial < 0) self.dial = 99;
+            if (self.dial == 0) self.pass0 += 1;
             std.debug.print("Dial after left: {d}\n", .{self.dial});
-            // if (self.dial == 0) {
-            //     self.count0 += 1;
-            //     self.pass0 += 1;
-            // }
         }
         assert(loop == x);
+        if (self.dial == 0) self.count0 += 1;
         std.debug.print("Finished stupid left loop of {d}\n", .{loop});
     }
 
@@ -53,28 +51,31 @@ const Safe = struct {
         for (0..@intCast(x)) |_| {
             loop += 1;
             self.dial += 1;
-
-            if (self.dial >= 100) {
-                self.dial = 0;
-                self.pass0 += 1;
-                std.debug.print("Rollover above 99 to {d}\n", .{self.dial});
-            }
+            if (self.dial >= 100) self.dial = 0;
+            if (self.dial == 0) self.pass0 += 1;
             std.debug.print("Dial after right: {d}\n", .{self.dial});
         }
         assert(loop == x);
+        if (self.dial == 0) self.count0 += 1;
         std.debug.print("Finished stupid right loop of {d}\n", .{loop});
     }
 
     pub fn moveRight(self: *Safe, x: i32) void {
-        self.dial += x;
-        if (self.dial >= 100) {
-            self.dial -= 100;
-            self.pass0 += 1;
-            std.debug.print("Rollover above 99 to {d}\n", .{self.dial});
-            if (self.dial == 0) {
-                self.count0 += 1;
-                self.pass0 += 1;
-            }
+        const old: i32 = self.dial;
+        const k0: i32 = if (old == 0) 100 else 100 - old;
+        var passes: i32 = 0;
+        if (x >= k0) {
+            passes = @divTrunc(x - k0, 100) + 1;
+        }
+        self.pass0 += passes;
+
+        var newd: i32 = old + x;
+        newd = @rem(newd, 100);
+        if (newd < 0) newd += 100;
+        self.dial = newd;
+
+        if (self.dial == 0) {
+            self.count0 += 1;
         }
     }
 };
@@ -195,5 +196,13 @@ test "part2 returns 42" {
     ;
 
     const out = part2(input);
+    try std.testing.expectEqual(6, out);
+}
+
+test "part1 returns 6" {
+    // read input from ../input/2025/day01.txt
+
+    const input = std.fs.cwd().readFileAlloc(std.heap.page_allocator, "../input/2025/day01.txt", 1024 * 1024) catch unreachable;
+    const out = part1(input);
     try std.testing.expectEqual(6, out);
 }
